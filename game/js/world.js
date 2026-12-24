@@ -1,163 +1,103 @@
-// World simulation — player, stones, crates, townsfolk, errands, saves.
-'use strict';
-TV.World = {
-  player: { x: 1240, y: 900, vx: 0, vy: 0, dir: 1, vehicle: null, carrying: false, walk: 0 },
-  cam: { x: 1300, y: 850 },
-  coins: 25, day: 1, clock: 0.35, // 0..1 of a day
-  activeErrand: null, doneErrands: 0, toast: '', toastT: 0,
-  stones: [], crates: [], clickTarget: null, dialog: null,
+// World state and generation: lake, rivers, bridges, extruded buildings,
+// trees, market stalls and props for the four-season valley.
+import { WORLD, DISTRICTS, SEASONS, seasonAt } from './data.js';
+import { Lantern } from './seasons.js';
 
-  reset() {
-    // 14 loose counterweight stones scattered near anchors and depots.
-    const spots = [[340,700],[560,430],[680,600],[280,1020],[1020,1280],[1120,520],
-      [2260,700],[2040,430],[1920,600],[2320,1020],[1580,1280],[1480,520],[1180,980],[1420,980]];
-    this.stones = spots.map((s,i)=>({ id:'stone'+i, x:s[0], y:s[1], anchor:null, carried:false }));
-    this.crates = Array.from({length:14},(_,i)=>({
-      x: 500 + (i*173)%1700, y: 380 + (i*211)%950, vx: 0, kind: i%3===0 ? 'boulder' : 'crate',
-    }));
-    for (const f of TV.TOWNSFOLK) {
-      const t = f.phase < 1 ? f.phase : 2 - f.phase;
-      const a = TV.districtById(f.home), b = TV.districtById(f.work);
-      f.x = a.x + (b.x-a.x)*t; f.y = a.y + (b.y-a.y)*t;
-    }
-    TV.Tilt.recompute(); TV.Tilt.angle = TV.Tilt.target;
-  },
+export function mulberry32(seed) {
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
 
-  seatStone(stone, anchor) {
-    stone.anchor = anchor.id; stone.x = anchor.x; stone.y = anchor.y - 26;
-    anchor.stone = true; TV.Tilt.recompute();
-  },
-  unseatStone(stone) {
-    const a = TV.ANCHORS.find(x=>x.id===stone.anchor);
-    if (a) a.stone = false;
-    stone.anchor = null; TV.Tilt.recompute();
-  },
-  // F: pick up / drop a stone, seating it when beside an empty anchor.
-  interactStone() {
-    const p = this.player;
-    if (p.carrying) {
-      const stone = this.stones.find(s=>s.carried);
-      const anchor = TV.ANCHORS.find(a=>!a.stone && Math.hypot(a.x-p.x,a.y-p.y) < 90);
-      stone.carried = false; p.carrying = false;
-      if (anchor) { this.seatStone(stone, anchor); this.say('Stone seated on ' + anchor.name + ' — valley tilts to ' + TV.Tilt.target.toFixed(0) + '°'); TV.Audio.thunk(); }
-      else { stone.x = p.x + 30*p.dir; stone.y = p.y + 10; this.say('Stone set down. Seat it on an anchor to tilt the valley.'); }
-      return;
-    }
-    const stone = this.stones.find(s=>!s.carried && Math.hypot(s.x-p.x,s.y-p.y) < 80);
-    if (!stone) { this.say('No counterweight stone within reach.'); return; }
-    if (stone.anchor) this.unseatStone(stone);
-    stone.carried = true; p.carrying = true;
-    this.say('Hauling a counterweight. F beside an anchor seats it.');
-    TV.Audio.pickup();
-  },
-  // E: mount / dismount the nearest vehicle.
-  interactVehicle() {
-    const p = this.player;
-    if (p.vehicle) { p.vehicle.rider = false; this.say('Stepped off the ' + p.vehicle.name + '.'); p.vehicle = null; return; }
-    const v = TV.VEHICLES.find(v=>Math.hypot(v.x-p.x,v.y-p.y) < 95);
-    if (!v) { this.say('No vehicle within reach.'); return; }
-    v.rider = true; p.vehicle = v;
-    this.say('Riding the ' + v.name + ' — ' + v.note + '.');
-    TV.Audio.bell();
-  },
-  // Q: take the next errand from the dispatch board / giver.
-  takeErrand() {
-    if (this.activeErrand) { this.say('Finish "' + this.activeErrand.title + '" first.'); return; }
-    const e = TV.ERRANDS.find(e=>e.state==='board');
-    if (!e) { this.say('The dispatch board is empty — every errand done!'); return; }
-    e.state = 'active'; this.activeErrand = e;
-    this.say('Errand taken: ' + e.title + ' → ' + TV.districtById(e.to).name + ' (' + e.need + ', ' + e.pay + ' coins)');
-    TV.Audio.bell();
-  },
-  checkErrand() {
-    const e = this.activeErrand; if (!e) return;
-    const d = TV.districtById(e.to), p = this.player;
-    if (Math.hypot(d.x-p.x, d.y-p.y) < 150) {
-      if (TV.Tilt.meets(e.need)) {
-        e.state = 'done'; this.activeErrand = null; this.doneErrands++;
-        this.coins += e.pay;
-        this.say('✓ Errand complete: ' + e.title + '  +' + e.pay + ' coins');
-        TV.Audio.fanfare(); this.save();
-      } else if (this.toastT <= 0) {
-        this.say('Here, but the valley must be ' + e.need + ' (now ' + TV.Tilt.label() + '). Haul stones!');
-      }
-    }
-  },
-  talk() {
-    const p = this.player;
-    const f = TV.TOWNSFOLK.find(f=>Math.hypot(f.x-p.x,f.y-p.y) < 80);
-    this.dialog = f ? { name: f.name, line: f.line } : null;
-    if (f) TV.Audio.blip();
-  },
-  say(msg) { this.toast = msg; this.toastT = 4.5; },
+export const LAKE = { x: WORLD.cx, y: WORLD.cy, rx: 340, ry: 215 };
+export const BRIDGES = [
+  { x: WORLD.cx - 34, y: WORLD.cy + 120, w: 68, h: 230, name: 'South Bridge' },
+  { x: WORLD.cx - 34, y: WORLD.cy - 350, w: 68, h: 230, name: 'North Bridge' },
+  { x: WORLD.cx - 470, y: WORLD.cy - 30, w: 240, h: 60, name: 'West Bridge' },
+  { x: WORLD.cx + 230, y: WORLD.cy - 30, w: 240, h: 60, name: 'East Bridge' },
+  { x: 820, y: WORLD.cy - 28, w: 150, h: 56, name: 'Petal Crossing' },
+  { x: 1630, y: WORLD.cy - 28, w: 150, h: 56, name: 'Frost Crossing' },
+];
 
-  update(dt, keys) {
-    const p = this.player;
-    let dx = (keys.right?1:0) - (keys.left?1:0);
-    let dy = (keys.down?1:0) - (keys.up?1:0);
-    if ((dx||dy) ) this.clickTarget = null;
-    if (this.clickTarget && !dx && !dy) {
-      const tx = this.clickTarget.x - p.x, ty = this.clickTarget.y - p.y;
-      const dist = Math.hypot(tx,ty);
-      if (dist < 14) this.clickTarget = null; else { dx = tx/dist; dy = ty/dist; }
-    }
-    const len = Math.hypot(dx,dy) || 1; dx/=len; dy/=len;
-    let speed = 215 * (p.vehicle ? p.vehicle.speed : 1) * (p.carrying ? 0.72 : 1);
-    speed *= TV.Tilt.slopeFactor(dx); // uphill into the raised side is slower
-    if (p.vehicle && p.vehicle.name === 'River Barge')
-      speed *= (TV.Tilt.flow() === 0 ? 0.35 : (Math.sign(dx) === TV.Tilt.flow() || dx === 0 ? 1.25 : 0.3));
-    p.x = Math.max(60, Math.min(TV.WORLD.w-60, p.x + dx*speed*dt));
-    p.y = Math.max(60, Math.min(TV.WORLD.h-60, p.y + dy*speed*dt));
-    if (dx) p.dir = Math.sign(dx);
-    if (dx||dy) p.walk += dt * (p.vehicle ? 2 : 9);
-    if (p.vehicle) { p.vehicle.x = p.x; p.vehicle.y = p.y + 18; }
-    const carried = this.stones.find(s=>s.carried);
-    if (carried) { carried.x = p.x - 26*p.dir; carried.y = p.y + 16; }
-
-    // Loose crates and boulders roll toward the low side.
-    for (const c of this.crates) {
-      c.vx += TV.Tilt.rollAccel() * dt;
-      c.vx *= Math.pow(0.4, dt);
-      c.x += c.vx * dt;
-      if (c.x < 90 || c.x > TV.WORLD.w-90) { c.x = Math.max(90, Math.min(TV.WORLD.w-90, c.x)); c.vx *= -0.35; }
-    }
-    // Townsfolk walk home <-> work routes all day.
-    for (const f of TV.TOWNSFOLK) {
-      f.phase = (f.phase + dt * f.speed * 0.14) % 2;
-      const t = f.phase < 1 ? f.phase : 2 - f.phase;
-      const a = TV.districtById(f.home), b = TV.districtById(f.work);
-      const wob = Math.sin((f.phase*9 + f.x) * 0.7) * 40;
-      f.x = a.x + (b.x-a.x)*t + wob*0.4;
-      f.y = a.y + (b.y-a.y)*t + Math.cos(f.phase*7)*36;
-    }
-    this.clock += dt / 240; // a day every four minutes
-    if (this.clock >= 1) { this.clock -= 1; this.day++; this.say('Day ' + this.day + ' in Tiltvale. The valley still seesaws.'); }
-    if (this.toastT > 0) this.toastT -= dt;
-    TV.Tilt.update(dt);
-    this.checkErrand();
-    // Camera eases after the player.
-    this.cam.x += (p.x - this.cam.x) * Math.min(1, dt*4);
-    this.cam.y += (p.y - this.cam.y) * Math.min(1, dt*4);
-  },
-  save() {
-    try { localStorage.setItem('tiltvale-save', JSON.stringify({
-      coins:this.coins, day:this.day, done:this.doneErrands,
-      errands:TV.ERRANDS.map(e=>e.state),
-      anchors:TV.ANCHORS.map(a=>a.stone),
-    })); } catch(e) {}
-  },
-  load() {
-    try {
-      const s = JSON.parse(localStorage.getItem('tiltvale-save') || 'null');
-      if (!s) return false;
-      this.coins = s.coins; this.day = s.day; this.doneErrands = s.done;
-      s.errands.forEach((st,i)=>{ TV.ERRANDS[i].state = st === 'active' ? 'board' : st; });
-      s.anchors.forEach((on,i)=>{
-        if (on) { const stone = this.stones.find(x=>!x.anchor && !x.carried);
-          if (stone) this.seatStone(stone, TV.ANCHORS[i]); }
-      });
-      TV.Tilt.angle = TV.Tilt.target;
-      return true;
-    } catch(e) { return false; }
-  },
+export const W = {
+  player: { x: WORLD.cx, y: WORLD.cy + 300, vx: 0, vy: 0, face: 1, walkPhase: 0, moving: false },
+  camera: { x: WORLD.cx, y: WORLD.cy, zoom: 0.82 },
+  gold: 40, day: 1, timeOfDay: 0.38, paused: false, help: false, mapOpen: false,
+  activeQuest: null, offeredQuest: 0, doneQuests: new Set(), openedPuzzles: 0,
+  mount: null, toast: '', toastUntil: 0, dialog: null, startedAt: Date.now(),
 };
+
+export function toast(msg) { W.toast = msg; W.toastUntil = performance.now() + 4200; }
+
+// --- generated scenery (seeded, same valley every visit) ---
+const rng = mulberry32(20261224);
+export const BUILDINGS = [], TREES = [], STALLS = [], PROPS = [], FLOWERS = [];
+const WALLS = ['#fff3e0', '#ffe0ec', '#e3f2fd', '#fff8e1', '#f3e5f5', '#e8f5e9', '#fbe9e7'];
+for (const d of DISTRICTS) {
+  const n = d.name === 'Sunmarket' ? 12 : 9;
+  for (let i = 0; i < n; i++) {
+    const ang = (i / n) * Math.PI * 2 + rng() * 0.4, rad = 95 + rng() * 130;
+    BUILDINGS.push({ x: d.x + Math.cos(ang) * rad, y: d.y + Math.sin(ang) * rad * 0.8,
+      w: 56 + rng() * 44, h: 44 + rng() * 30, tall: 34 + rng() * 46,
+      wall: WALLS[Math.floor(rng() * WALLS.length)], roof: SEASONS[d.season].roof,
+      season: d.season, tower: i === 0 });
+  }
+  if (d.name === 'Sunmarket' || d.name === 'Crystal Market' || d.season === 'summer')
+    for (let i = 0; i < 14; i++)
+      STALLS.push({ x: d.x + (rng() - 0.5) * 340, y: d.y + (rng() - 0.5) * 260,
+        hue: Math.floor(rng() * 360), season: d.season });
+}
+for (let i = 0; i < 340; i++) {
+  const x = 60 + rng() * (WORLD.w - 120), y = 60 + rng() * (WORLD.h - 120);
+  if (inLake(x, y, 30) || Math.abs(x - WORLD.cx) < 60 || Math.abs(y - WORLD.cy) < 55) continue;
+  if (DISTRICTS.some(d => Math.hypot(d.x - x, d.y - y) < 105)) continue;
+  TREES.push({ x, y, r: 20 + rng() * 18, season: seasonAt(x, y), lean: rng() * 6.28 });
+}
+for (let i = 0; i < 900; i++) {
+  const x = rng() * WORLD.w, y = rng() * WORLD.h;
+  if (!inLake(x, y, 0)) FLOWERS.push({ x, y, season: seasonAt(x, y), s: 2 + rng() * 3 });
+}
+for (const d of DISTRICTS)
+  for (let i = 0; i < 6; i++)
+    PROPS.push({ x: d.x + (rng() - 0.5) * 380, y: d.y + (rng() - 0.5) * 300,
+      kind: ['lamp', 'fence', 'barrel', 'sign'][i % 4], season: d.season });
+
+export function inLake(x, y, pad) {
+  const dx = (x - LAKE.x) / (LAKE.rx + pad), dy = (y - LAKE.y) / (LAKE.ry + pad);
+  return dx * dx + dy * dy < 1;
+}
+export function onBridge(x, y) {
+  return BRIDGES.some(b => x > b.x - 6 && x < b.x + b.w + 6 && y > b.y - 6 && y < b.y + b.h + 6);
+}
+export function inRiver(x, y) {
+  return (Math.abs(x - WORLD.cx) < 42 && Math.abs(y - WORLD.cy) > 150) ||
+         (Math.abs(y - WORLD.cy) < 38 && Math.abs(x - WORLD.cx) > 300);
+}
+// Water blocks you — unless your lantern carries winter and freezes it solid,
+// or you ride a boat / balloon.
+export function blockedAt(x, y) {
+  if (x < 40 || y < 40 || x > WORLD.w - 40 || y > WORLD.h - 40) return true;
+  const frozen = Lantern.carried === 'winter';
+  const sails = W.mount && (W.mount.type === 'boat' || W.mount.type === 'balloon');
+  if (!frozen && !sails && !onBridge(x, y) && (inLake(x, y, -6) || inRiver(x, y))) return true;
+  for (const b of BUILDINGS)
+    if (Math.abs(x - b.x) < b.w / 2 && y > b.y - 8 && y < b.y + b.h / 2) return true;
+  return false;
+}
+
+export function saveGame() {
+  try { localStorage.setItem('seasonfall-vale', JSON.stringify({
+    gold: W.gold, day: W.day, carried: Lantern.carried,
+    done: [...W.doneQuests], x: W.player.x, y: W.player.y })); } catch { /* private mode */ }
+}
+export function loadGame() {
+  try {
+    const s = JSON.parse(localStorage.getItem('seasonfall-vale') || 'null');
+    if (!s) return;
+    W.gold = s.gold ?? W.gold; W.day = s.day ?? 1;
+    if (SEASONS[s.carried]) Lantern.carried = s.carried;
+    W.doneQuests = new Set(s.done || []);
+    if (s.x) { W.player.x = s.x; W.player.y = s.y; }
+  } catch { /* fresh valley */ }
+}
