@@ -1,133 +1,159 @@
-// TILTVALE data — every named system in the valley, counted and placed.
-// The whole valley is a seesaw: haul counterweights to tilt the world,
-// reverse its rivers and roll its gates open.
-'use strict';
-const TV = window.TV = window.TV || {};
+// SEASONFALL VALE — data tables: seasons, districts, landmarks, quests,
+// mounts, season puzzles, shrines and townsfolk. One valley, four seasons
+// at once; the season you carry in your lantern rewrites the ground.
 
-TV.WORLD = { w: 2600, h: 1700, fulcrumX: 1300 };
+export const WORLD = { w: 2600, h: 1900, cx: 1300, cy: 950 };
 
-TV.DISTRICTS = [
-  { id:'fulcrum', name:'Fulcrum Market', x:1300, y:850, r:330, ground:'#e8d9ae', roof:'#b4552d', trade:'Counterweights', blurb:'Dispatch board, town scales, garage' },
-  { id:'westbank', name:'Westbank Orchards', x:430, y:560, r:360, ground:'#cfd9a0', roof:'#8a5a33', trade:'Pears & cider', blurb:'Terraced orchards, tilt-fed irrigation' },
-  { id:'eastbank', name:'Eastbank Kilns', x:2170, y:560, r:360, ground:'#e3b98d', roof:'#9c3d24', trade:'Bricks & pots', blurb:'Kiln chimneys and rolling stone gates' },
-  { id:'north', name:'North Steps', x:1300, y:270, r:300, ground:'#dcc7a8', roof:'#7a4a3a', trade:'Bell bronze', blurb:'Vertical stair town, counterweight lifts' },
-  { id:'south', name:'South Docks', x:1300, y:1430, r:320, ground:'#c9d3b4', roof:'#6d5a3e', trade:'River freight', blurb:'Barges sail only with the current' },
-  { id:'rim', name:'The Rim', x:1300, y:850, r:0, ground:'#d9c49a', roof:'#8a5a33', trade:'Cart racing', blurb:'The ring road around the valley lip' },
+export const SEASONS = {
+  spring: { id: 'spring', name: 'SPRING', icon: '❀', ground: '#57b24a', ground2: '#6fc65c',
+    deep: '#2e7d32', accent: '#ff7eb6', roof: '#c94f6d', tree: '#3f9e4d', blossom: '#ffb7d5',
+    glow: 'rgba(255,150,200,', verb: 'melts ice and wakes gardens' },
+  summer: { id: 'summer', name: 'SUMMER', icon: '☀', ground: '#e3b83e', ground2: '#eec95c',
+    deep: '#b97e14', accent: '#ff8a2a', roof: '#b5502a', tree: '#7fae2e', blossom: '#ffe27a',
+    glow: 'rgba(255,190,60,', verb: 'dries marshes and ripens fields' },
+  autumn: { id: 'autumn', name: 'AUTUMN', icon: '🍂', ground: '#d97a2b', ground2: '#e58f3d',
+    deep: '#9c4a12', accent: '#c22e2e', roof: '#7a3b2e', tree: '#c9541e', blossom: '#f2a541',
+    glow: 'rgba(255,130,50,', verb: 'drops leaf-bridges and harvests gates' },
+  winter: { id: 'winter', name: 'WINTER', icon: '❄', ground: '#dfeefc', ground2: '#cfe6fa',
+    deep: '#5b8fc4', accent: '#3a7bd5', roof: '#4a6fa5', tree: '#7fb2d9', blossom: '#ffffff',
+    glow: 'rgba(150,210,255,', verb: 'freezes lakes and rivers solid' },
+};
+export const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
+
+// Quadrant of a world point: NW spring, NE summer, SW autumn, SE winter.
+export function seasonAt(x, y) {
+  if (x < WORLD.cx) return y < WORLD.cy ? 'spring' : 'autumn';
+  return y < WORLD.cy ? 'summer' : 'winter';
+}
+
+export const DISTRICTS = [
+  { name: 'Petalbrook', season: 'spring', x: 520, y: 430, motto: 'Blossom canals & seed libraries' },
+  { name: 'Fernwick', season: 'spring', x: 1020, y: 240, motto: 'Moss roofs under the first rain' },
+  { name: 'Sunmarket', season: 'summer', x: 1980, y: 460, motto: 'The loudest market in the vale' },
+  { name: 'Goldmere', season: 'summer', x: 1600, y: 220, motto: 'Wheat seas and honey towers' },
+  { name: 'Emberfall', season: 'autumn', x: 540, y: 1420, motto: 'Cider presses & lantern lanes' },
+  { name: 'Ciderhollow', season: 'autumn', x: 1020, y: 1620, motto: 'Pumpkin rows to the horizon' },
+  { name: 'Frosthaven', season: 'winter', x: 2020, y: 1430, motto: 'Ice docks & aurora watchers' },
+  { name: 'Snowbell', season: 'winter', x: 1620, y: 1660, motto: 'Bells that ring through snowfall' },
 ];
 
-TV.LANDMARKS = [
-  ['Fulcrum Stone',1300,850,'fulcrum'],['Dispatch Board',1180,760,'fulcrum'],['Town Scales',1420,760,'fulcrum'],
-  ['Orchard Terraces',380,430,'westbank'],['Pear Mother Tree',560,640,'westbank'],['Irrigation Sluice',700,520,'westbank'],
-  ['Kiln Chimneys',2240,430,'eastbank'],['Great Roll-Gate',1960,700,'eastbank'],['Clay Pits',2330,700,'eastbank'],
-  ['Bell Steps',1300,210,'north'],['Counterweight Lift',1120,330,'north'],['Lookout Balcony',1490,300,'north'],
-  ['Dock Cranes',1180,1380,'south'],['Barge Basin',1450,1460,'south'],['Ferry Bell',1040,1500,'south'],
-  ['Rim Gate',1300,90,'rim'],['West Rim Cairn',180,850,'rim'],['East Rim Cairn',2420,850,'rim'],
-].map((a,i)=>({ id:'lm'+i, name:a[0], x:a[1], y:a[2], district:a[3] }));
+const LANDMARK_NAMES = {
+  spring: ['Blossom Arch', 'Seed Library', 'Rain Stair', 'Pollen Fountain', 'Frog Choir Pond',
+    'First-Leaf Gate', 'Dew Observatory', 'Petal Mill', 'Sprout Chapel', 'Willow Theatre',
+    'Meltwater Falls', 'Beehive Tower'],
+  summer: ['Sun Dial Plaza', 'Honey Tower', 'Wheat Maze', 'Ember Kilns', 'Market Colossus',
+    'Cicada Amphitheatre', 'Golden Aqueduct', 'Melon Terraces', 'Kite Hill', 'Salt Baths',
+    'Harvest Bell', 'Long-Day Lighthouse'],
+  autumn: ['Cider Press Hall', 'Lantern Lane', 'Pumpkin Court', 'Leaf-Fall Bridge', 'Ember Kiln Row',
+    'Harvest Vault', 'Mist Chapel', 'Acorn Bank', 'Bonfire Circle', 'Maple Observatory',
+    'Preserve Cellars', 'Last-Apple Tree'],
+  winter: ['Aurora Dome', 'Ice Dock', 'Frozen Waterfall', 'Snowbell Belfry', 'Crystal Market',
+    'Sled Grandstand', 'Star-Ice Rink', 'Pine Cathedral', 'Hot-Spring Baths', 'Moon Dial',
+    'Glacier Gate', 'Northern Lights Pier'],
+};
+// 48 landmarks: 12 per season, ringed around that season's two districts.
+export const LANDMARKS = [];
+for (const season of SEASON_ORDER) {
+  const homes = DISTRICTS.filter(d => d.season === season);
+  LANDMARK_NAMES[season].forEach((name, i) => {
+    const home = homes[i % 2];
+    const ang = (i / 12) * Math.PI * 2 + (i % 2) * 0.7;
+    const rad = 240 + (i % 3) * 90;
+    LANDMARKS.push({ name, season, district: home.name,
+      x: Math.round(Math.min(2480, Math.max(120, home.x + Math.cos(ang) * rad))),
+      y: Math.round(Math.min(1780, Math.max(120, home.y + Math.sin(ang) * rad * 0.78))) });
+  });
+}
 
-// 12 counterweight anchors: west anchors pull the valley down to the west
-// (negative tilt), east anchors pull it down to the east (positive tilt).
-TV.ANCHORS = [
-  ['Anchor W1 · Orchard Foot',300,760,-1],['Anchor W2 · Pear Row',520,380,-1],['Anchor W3 · Sluice Bank',720,640,-1],
-  ['Anchor W4 · West Rim',240,1080,-1],['Anchor W5 · Dock West',980,1330,-1],['Anchor W6 · Steps West',1080,470,-1],
-  ['Anchor E1 · Kiln Yard',2300,760,1],['Anchor E2 · Clay Bank',2080,380,1],['Anchor E3 · Gate Bank',1880,640,1],
-  ['Anchor E4 · East Rim',2360,1080,1],['Anchor E5 · Dock East',1620,1330,1],['Anchor E6 · Steps East',1520,470,1],
-].map((a,i)=>({ id:'an'+i, name:a[0], x:a[1], y:a[2], side:a[3], stone:false }));
+export const SHRINES = [];
+for (const season of SEASON_ORDER) {
+  const homes = DISTRICTS.filter(d => d.season === season);
+  const spots = [
+    { x: homes[0].x + 170, y: homes[0].y - 150 },
+    { x: homes[1].x - 180, y: homes[1].y + 160 },
+    { x: WORLD.cx + (season === 'spring' || season === 'autumn' ? -430 : 430),
+      y: WORLD.cy + (season === 'spring' || season === 'summer' ? -330 : 330) },
+  ];
+  spots.forEach((s, i) => SHRINES.push({ name: `${SEASONS[season].name[0]}${SEASONS[season].name.slice(1).toLowerCase()} Shrine ${['I', 'II', 'III'][i]}`,
+    season, x: s.x, y: s.y }));
+}
 
-// 8 roll-gates: a round stone rolls aside only past its tilt threshold.
-TV.GATES = [
-  ['Great Roll-Gate',1960,700,'<=',-4],['Kiln Yard Gate',2080,820,'>=',3],['Clay Pit Gate',2260,610,'>=',5],
-  ['Orchard Gate',640,700,'>=',4],['Sluice Gate',760,470,'<=',-3],['Dock Sluice Gate',1500,1310,'<=',-5],
-  ['Steps Gate',1300,430,'>=',6],['Rim Gate',1300,140,'<=',-6],
-].map((a,i)=>({ id:'gt'+i, name:a[0], x:a[1], y:a[2], op:a[3], deg:a[4], open:false, roll:0 }));
+const PUZZLE_KINDS = {
+  spring: ['Icewall Gate', 'Frozen Orchard', 'Snowlocked Door', 'Glacier Plug', 'Frostbound Mill', 'Icebound Ferry'],
+  summer: ['Marsh Causeway', 'Flooded Vault', 'Rain-Swollen Gate', 'Mudflat Crossing', 'Drowned Stair', 'Bog Bridge'],
+  autumn: ['Leaf Bridge', 'Harvest Gate', 'Falling-Leaf Lift', 'Pumpkin Portcullis', 'Ember Door', 'Cider Lock'],
+  winter: ['Lake Crossing', 'River Ice Road', 'Frozen Waterfall Stair', 'Ice Rink Shortcut', 'Snowdrift Ramp', 'Frost Bridge'],
+};
+// 24 season puzzles: each opens only while you carry its season.
+export const PUZZLES = [];
+for (const season of SEASON_ORDER) {
+  PUZZLE_KINDS[season].forEach((kind, i) => {
+    const lm = LANDMARKS.find(l => l.season === season && LANDMARKS.indexOf(l) % 12 === i * 2);
+    PUZZLES.push({ name: `${kind}`, need: season, kind,
+      x: Math.round(lm.x + 90 - i * 12), y: Math.round(lm.y + 70), open: false });
+  });
+}
+// The hero icewall on the winter road — screenshot two melts it with spring.
+PUZZLES[0].x = 1685; PUZZLES[0].y = 1115; PUZZLES[0].name = 'Icewall Gate of the South Road';
 
-// 12 tilt puzzles: gates, irrigation, swing bridges and lifts that only
-// work at a chosen angle — haul stones first, then walk through.
-TV.PUZZLES = [
-  ['Roll the Great Gate open','eastbank','tilt ≤ −4°'],['Flood the orchard terraces','westbank','tilt ≤ −3°'],
-  ['Reverse the Sluice River','westbank','tilt crosses 0°'],['Float the basin barge out','south','tilt ≤ −5°'],
-  ['Raise the bell-steps lift','north','tilt ≥ +6°'],['Open the Rim Gate','rim','tilt ≤ −6°'],
-  ['Drain the clay pits','eastbank','tilt ≥ +5°'],['Swing the market bridge','fulcrum','|tilt| ≥ 4°'],
-  ['Roll the orchard gate','westbank','tilt ≥ +4°'],['Feed the kiln waterwheel','eastbank','tilt ≥ +3°'],
-  ['Ground the ferry for loading','south','|tilt| ≤ 1°'],['The Great Rebalance','fulcrum','tilt exactly 0°'],
-].map((a,i)=>({ id:'pz'+i, name:a[0], district:a[1], need:a[2], solved:false }));
+export const MOUNTS = [
+  ['Petal Pony', 'horse', 'spring', 1.7, 2, 'meadow'], ['Blossom Cart', 'cart', 'spring', 1.4, 6, 'road'],
+  ['Rain Runner', 'horse', 'spring', 1.9, 1, 'meadow'], ['Seed Balloon', 'balloon', 'spring', 1.5, 4, 'sky'],
+  ['Sun Chariot', 'cart', 'summer', 1.8, 4, 'road'], ['Wheat Strider', 'horse', 'summer', 2.0, 2, 'field'],
+  ['Honey Barge', 'boat', 'summer', 1.6, 8, 'water'], ['Kite Glider', 'balloon', 'summer', 2.1, 1, 'sky'],
+  ['Cider Wagon', 'cart', 'autumn', 1.4, 8, 'road'], ['Ember Mare', 'horse', 'autumn', 1.9, 2, 'leaf'],
+  ['Leaf Sailer', 'boat', 'autumn', 1.5, 5, 'water'], ['Pumpkin Coach', 'cart', 'autumn', 1.6, 6, 'road'],
+  ['Aurora Sled', 'sled', 'winter', 2.2, 3, 'ice'], ['Frost Ferry', 'boat', 'winter', 1.5, 8, 'water'],
+  ['Snowbell Sled', 'sled', 'winter', 1.9, 4, 'ice'], ['Star Balloon', 'balloon', 'winter', 1.6, 4, 'sky'],
+].map(([name, type, season, speed, capacity, terrain], i) => {
+  const home = DISTRICTS[i % 8];
+  return { name, type, season, speed, capacity, terrain,
+    x: home.x + 120 - (i % 3) * 60, y: home.y + 130 };
+});
 
-TV.VEHICLES = [
-  ['Handcart','fulcrum',1065,985,1.15,2,'Any road; hauls 2 stones'],['Bicycle','fulcrum',1505,905,1.9,0,'Fast, carries nothing'],
-  ['Counterweight Tram','fulcrum',1300,1010,1.6,4,'Rail across the fulcrum'],['River Barge','south',1450,1500,1.5,6,'Sails only with the current'],
-  ['Kiln Wagon','eastbank',2230,800,1.25,3,'Heavy bricks, steady wheels'],['Mule Cart','westbank',470,660,1.05,3,'Climbs orchard terraces'],
-  ['Rim Racer','rim',1460,155,2.4,0,'Built for the ring road'],['Dock Crane Lift','south',1180,1330,0.9,2,'Lifts freight over the basin'],
-  ['Bell-Steps Lift','north',1120,390,0.95,2,'Rides the counterweight shaft'],
-].map((a,i)=>({ id:'vh'+i, name:a[0], district:a[1], x:a[2], y:a[3], speed:a[4], capacity:a[5], note:a[6], rider:false }));
+const FIRST = ['Mira', 'Tomas', 'Wren', 'Alba', 'Juno', 'Felix', 'Iris', 'Hugo',
+  'Noor', 'Silas', 'Petra', 'Emil', 'Lina', 'Oren', 'Vera', 'Cas'];
+const LAST = ['Thaw', 'Bloom', 'Ember', 'Frost', 'Meadow', 'Harvest', 'Solstice', 'Rain'];
+const JOBS = ['lantern-keeper', 'seed librarian', 'ice ferryman', 'cider presser', 'kite maker',
+  'snowbell ringer', 'honey taster', 'leaf sweeper', 'shrine tender', 'market crier',
+  'aurora watcher', 'pollen counter'];
+const LINES = {
+  spring: 'Carry spring over the river and watch the ice roads melt into gardens.',
+  summer: 'Bring summer to the marsh and the mud bakes into a causeway.',
+  autumn: 'Autumn in your lantern? The leaf bridges fall exactly where you need them.',
+  winter: 'Carry winter onto the lake — it freezes a road under your feet.',
+};
+// 96 named townsfolk, each walking a route around a home district.
+export const NPCS = [];
+for (let i = 0; i < 96; i++) {
+  const home = DISTRICTS[i % 8];
+  const name = `${FIRST[i % 16]} ${LAST[Math.floor(i / 16) % 8]}`;
+  NPCS.push({ name, job: JOBS[i % 12], home: home.name, season: home.season,
+    x: home.x + ((i * 67) % 300) - 150, y: home.y + ((i * 91) % 240) - 120,
+    phase: (i * 0.618) % (Math.PI * 2), radius: 90 + (i % 5) * 34,
+    hue: (i * 47) % 360, line: LINES[home.season] });
+}
 
-// 36 named errands: [title, giver, fromDistrict, toDistrict, tiltNeed, pay]
-TV.ERRANDS = [
-  ['Stone for the Great Gate','Mara the Kilnmaster','fulcrum','eastbank','tilt ≤ −4°',42],
-  ['Pears before they roll','Old Fenwick','westbank','fulcrum','any tilt',18],
-  ['Bell rope, urgently','Sister Anselm','fulcrum','north','tilt ≥ +3°',26],
-  ['Bricks downhill','Mara the Kilnmaster','eastbank','south','tilt ≥ +2°',30],
-  ['Cider for the dockers','Fenwick the Younger','westbank','south','tilt ≤ −2°',24],
-  ['The Great Rebalance I','Mayor Balance','fulcrum','westbank','tilt ≤ −4°',60],
-  ['The Great Rebalance II','Mayor Balance','westbank','eastbank','tilt ≥ +4°',60],
-  ['The Great Rebalance III','Mayor Balance','eastbank','north','tilt ≥ +6°',70],
-  ['The Great Rebalance IV','Mayor Balance','north','south','tilt ≤ −5°',70],
-  ['The Great Rebalance V','Mayor Balance','south','rim','tilt ≤ −6°',80],
-  ['The Great Rebalance VI','Mayor Balance','rim','fulcrum','tilt exactly 0°',120],
-  ['Runaway cart, catch it','Constable Rue','fulcrum','westbank','any tilt',22],
-  ['Letters for the lookout','Postmistress Ila','fulcrum','north','any tilt',16],
-  ['Clay for the potters','Potter June','eastbank','fulcrum','tilt ≥ +3°',28],
-  ['Irrigation inspection','Sluicekeeper Bram','fulcrum','westbank','tilt ≤ −3°',34],
-  ['Barge freight, downstream','Harbourmaster Cole','south','eastbank','tilt ≤ −4°',44],
-  ['Barge freight, upstream','Harbourmaster Cole','south','westbank','tilt ≥ +4°',44],
-  ['Rim race entry fee','Racer Vex','fulcrum','rim','any tilt',20],
-  ['Chimney soot sample','Alchemist Wren','eastbank','north','tilt ≥ +2°',32],
-  ['Mother Tree cuttings','Orchardist Sana','westbank','south','tilt ≤ −2°',26],
-  ['Scales calibration weights','Weighmaster Od','fulcrum','fulcrum','tilt exactly 0°',50],
-  ['Crane grease','Dockhand Pip','fulcrum','south','any tilt',15],
-  ['Tram brake shoes','Tramwright Hess','eastbank','fulcrum','tilt ≥ +2°',30],
-  ['Lift cable inspection','Liftkeeper Noor','fulcrum','north','tilt ≥ +5°',38],
-  ['Wedding pears, do not bruise','Sana the Orchardist','westbank','eastbank','|tilt| ≤ 2°',40],
-  ['Kiln firing at dawn','Mara the Kilnmaster','fulcrum','eastbank','tilt ≥ +3°',36],
-  ['Ferry bell clapper','Ferryman Doss','south','fulcrum','any tilt',19],
-  ['Cairn stones for the Rim','Rimwarden Tal','north','rim','tilt ≤ −3°',33],
-  ['Market awning canvas','Tailor Miri','south','fulcrum','tilt ≥ +2°',21],
-  ['Counterweight, one tonne','Mayor Balance','fulcrum','eastbank','tilt ≤ −5°',55],
-  ['Counterweight, return trip','Mayor Balance','eastbank','westbank','tilt ≥ +5°',55],
-  ['Night soil for terraces','Gardener Hul','south','westbank','tilt ≤ −3°',27],
-  ['Bronze for the bell','Founder Ash','eastbank','north','tilt ≥ +4°',46],
-  ['Race marshal flags','Racer Vex','rim','fulcrum','any tilt',17],
-  ['Lost goat, answers to Tilt','Goatherd Uma','westbank','north','any tilt',23],
-  ['Final weigh-in of the day','Weighmaster Od','rim','fulcrum','|tilt| ≤ 1°',48],
-].map((a,i)=>({ id:'er'+i, title:a[0], giver:a[1], from:a[2], to:a[3], need:a[4], pay:a[5], state:'board' }));
+const QUEST_VERBS = ['Carry', 'Bring', 'Deliver', 'Escort', 'Wake', 'Melt', 'Freeze', 'Ripen', 'Dry', 'Open', 'Light', 'Ring'];
+const QUEST_ITEMS = ['a lantern of', 'a basket of', 'a sealed jar of', 'a letter sealed in',
+  'a sleeping seed of', 'a crate of', 'a song about', 'a map drawn in'];
+// 72 named quests: giver, destination landmark, season you must carry, pay.
+export const QUESTS = [];
+for (let i = 0; i < 72; i++) {
+  const dest = LANDMARKS[(i * 5 + 3) % 48];
+  const giver = NPCS[(i * 7 + 1) % 96];
+  const need = SEASON_ORDER[i % 4];
+  QUESTS.push({ id: i,
+    title: `${QUEST_VERBS[i % 12]} ${SEASONS[need].name.toLowerCase()} to ${dest.name} for ${giver.name}`,
+    giver: giver.name, from: giver.home, dest: dest.name, x: dest.x, y: dest.y,
+    need, pay: 18 + (i % 9) * 7, item: `${QUEST_ITEMS[i % 8]} ${SEASONS[need].name.toLowerCase()}` });
+}
+// Opening quest, readable on the cover card.
+QUESTS[0] = { id: 0, title: 'Carry winter across the lake to Frosthaven', giver: 'Mira Thaw',
+  from: 'Petalbrook', dest: 'Ice Dock', x: LANDMARKS.find(l => l.name === 'Ice Dock').x,
+  y: LANDMARKS.find(l => l.name === 'Ice Dock').y, need: 'winter', pay: 60,
+  item: 'a lantern of winter' };
 
-const FIRST = ['Mara','Fenwick','Anselm','Rue','Ila','June','Bram','Cole','Vex','Wren','Sana','Od','Pip','Hess','Noor','Doss','Tal','Miri','Hul','Ash','Uma','Balance','Fen','June'];
-const LAST = ['Kilnmaster','Orchardist','Stepsinger','Dockhand','Rimwarden','Weighmaster'];
-const LINES = [
-  'Mind the slope, friend.','The river ran backwards yesterday!',
-  'Stones west, water west. Simple.','My cart rolled to the docks again.',
-  'Six degrees and the Great Gate rolls.','Pears taste better downhill.',
-  'The Mayor wants the valley level by dusk.','Barge only sails with the current.',
-  'Hear that? The bell steps are humming.','Prices flip when the valley flips!',
-  'Haul a stone, change the world.','The Rim race starts at the cairn.',
-];
-// 48 named townsfolk walking daily routes between district centres.
-TV.TOWNSFOLK = Array.from({length:48},(_,i)=>({
-  id:'folk'+i, name:FIRST[i%24]+' '+LAST[Math.floor(i/8)%6],
-  home:TV.DISTRICTS[i%6].id, work:TV.DISTRICTS[(i+2)%6].id,
-  phase:(i*0.618)%1, speed:0.008+((i*37)%10)*0.0012,
-  coat:['#b4552d','#2e6f6a','#7a4a3a','#c98a2d','#5a6e46','#8c3b54'][i%6],
-  line:LINES[i%LINES.length], x:0, y:0,
-}));
-
-// 3 rivers; flow direction follows the tilt sign.
-TV.RIVERS = [
-  { name:'Sluice River', pts:[[700,180],[760,470],[700,760],[820,1080],[980,1420]] },
-  { name:'Kiln River', pts:[[1900,180],[1880,470],[1960,760],[1780,1080],[1620,1420]] },
-  { name:'Market Run', pts:[[1300,430],[1260,640],[1340,900],[1280,1180],[1300,1430]] },
-];
-
-TV.CREW = [
-  ['Rue the Brake','Holds runaway carts on slopes'],['Od the Reader','Reads the town scales exactly'],
-  ['Cole the Oar','Rows a barge against the current'],['Noor the Pin','Pins a roll-gate open by hand'],
-].map((a,i)=>({ id:'crew'+i, name:a[0], ability:a[1] }));
-
-TV.districtById = id => TV.DISTRICTS.find(d=>d.id===id);
+export const COUNTS = { districts: DISTRICTS.length, quests: QUESTS.length,
+  landmarks: LANDMARKS.length, mounts: MOUNTS.length, puzzles: PUZZLES.length,
+  npcs: NPCS.length, shrines: SHRINES.length };
