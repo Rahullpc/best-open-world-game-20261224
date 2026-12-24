@@ -1,0 +1,30 @@
+/* TILTVALE — Warm Editorial HUD: cream cards, Georgia serif, terracotta. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #2b1c10; display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: Georgia, 'Times New Roman', serif; }
+#stage { position: relative; width: 1280px; height: 720px; flex: none; box-shadow: 0 18px 60px rgba(0,0,0,.55); }
+#game { display: block; width: 1280px; height: 720px; }
+.card { position: absolute; background: rgba(247,236,210,.94); border: 2px solid #3a2417; border-radius: 12px; color: #3a2417; padding: 12px 16px; box-shadow: 0 6px 18px rgba(58,36,23,.35); }
+#title-card { top: 16px; left: 16px; width: 372px; }
+#game-title { font-size: 44px; font-weight: bold; letter-spacing: 3px; line-height: 1; }
+#game-sub { font-style: italic; font-size: 15.5px; color: #6d4a2a; margin: 5px 0 10px; line-height: 1.3; }
+#tilt-track { position: relative; height: 16px; background: linear-gradient(90deg,#2e7f7a,#e8d9ae 50%,#b4552d); border: 2px solid #3a2417; border-radius: 8px; }
+#tilt-centre { position: absolute; left: 50%; top: -4px; width: 3px; height: 22px; background: #3a2417; }
+#tilt-needle { position: absolute; top: -7px; width: 14px; height: 26px; margin-left: -7px; background: #3a2417; border: 2px solid #f7ecd2; border-radius: 4px; left: 50%; }
+#tilt-label { font-size: 25px; font-weight: bold; margin-top: 7px; }
+#flow-label { font-size: 16px; font-style: italic; color: #175e59; }
+#map-card { top: 16px; right: 16px; padding: 10px; }
+#minimap { display: block; border: 2px solid #3a2417; border-radius: 8px; }
+#map-caption { font-size: 14.5px; font-style: italic; text-align: center; margin-top: 6px; color: #6d4a2a; }
+#errand-card { left: 16px; bottom: 16px; width: 400px; font-size: 16.5px; line-height: 1.38; }
+#errand-card .kicker { font-size: 13px; letter-spacing: 1.6px; color: #b4552d; font-weight: bold; }
+#errand-card .title { font-size: 22px; font-weight: bold; }
+#status-card { right: 16px; bottom: 16px; width: 332px; font-size: 16px; line-height: 1.42; text-align: right; }
+#status-card b { font-size: 19px; }
+#toast { position: absolute; left: 50%; bottom: 152px; transform: translateX(-50%); max-width: 820px; background: rgba(58,36,23,.92); color: #f7ecd2; font-size: 19px; padding: 10px 22px; border-radius: 10px; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#help, #pause { left: 50%; top: 50%; transform: translate(-50%,-50%); width: 640px; font-size: 18px; line-height: 1.5; z-index: 5; }
+#help h2, #pause h2 { font-size: 30px; margin-bottom: 10px; }
+#help p { margin-bottom: 10px; }
+.hidden { display: none; }
+
+body.map-open .card { display: none; }
+body.map-open #toast { display: none; }
