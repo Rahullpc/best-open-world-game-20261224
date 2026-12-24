@@ -2,42 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TILTVALE — the whole valley is a seesaw</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEASONFALL VALE — one valley, four seasons at once</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="stage">
+<main id="stage">
   <canvas id="game" width="1280" height="720"></canvas>
-  <div id="title-card" class="card">
-    <div id="game-title">TILTVALE</div>
-    <div id="game-sub">the whole valley is a seesaw — haul counterweights,<br>tilt the world, reverse its rivers, roll its gates open</div>
-    <div id="tilt-meter">
-      <div id="tilt-track"><div id="tilt-needle"></div><div id="tilt-centre"></div></div>
-      <div id="tilt-label">0.0° LEVEL</div>
-      <div id="flow-label">rivers slack</div>
-    </div>
-  </div>
-  <div id="map-card" class="card">
-    <canvas id="minimap" width="300" height="196"></canvas>
-    <div id="map-caption">6 districts · 18 landmarks · M full map</div>
-  </div>
-  <div id="errand-card" class="card"></div>
-  <div id="status-card" class="card"></div>
-  <div id="toast"></div>
-  <div id="help" class="card hidden">
-    <h2>How to counterweight a valley</h2>
-    <p><b>WASD / arrows</b> walk · <b>click</b> set a destination · <b>F</b> pick up / seat a 1-tonne counterweight stone on an anchor — west anchors tilt the valley west-down, east anchors east-down.</p>
-    <p><b>E</b> ride a vehicle (handcart, bicycle, tram, barge, kiln wagon, mule cart, rim racer, two lifts) · <b>Q</b> take an errand from the dispatch board · <b>T</b> talk · <b>M</b> map · <b>P</b> pause · <b>H</b> help.</p>
-    <p>Tilt moves everything: the 3 rivers reverse, crates roll downhill, 8 roll-gates open at their angle, prices flip, barges sail only with the current. 36 errands, 12 tilt puzzles, 48 townsfolk, one very patient fulcrum.</p>
-    <p><i>Press H to close.</i></p>
-  </div>
-  <div id="pause" class="card hidden"><h2>Paused</h2><p>The valley holds its breath. Press P to resume.</p></div>
-</div>
-<script src="js/data.js"></script>
-<script src="js/tilt.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/world.js"></script>
-<script src="js/render.js"></script>
-<script src="js/main.js"></script>
+  <p id="fallback">SEASONFALL VALE needs JavaScript and a canvas. WASD moves, F changes your
+  season at a shrine, Q accepts a quest, E rides a mount, M opens the map.</p>
+</main>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
